@@ -56,7 +56,7 @@ export class MemoryStore {
 
 export class RedisStore {
   constructor(url, RedisCtor) {
-    const options = { lazyConnect: false, maxRetriesPerRequest: 5, enableReadyCheck: true };
+    const options = { lazyConnect: false, connectTimeout: 2000, maxRetriesPerRequest: 1, enableReadyCheck: true };
     this.cmd = new RedisCtor(url, options);
     this.sub = new RedisCtor(url, options);
     this.handlers = new Map();

@@ -42,10 +42,20 @@ export class CollabServer {
         seq: 0,
         timer: null,
       };
-      let ops = await this.store.log(id);
-      if (ops.length === 0 && this.seedRooms.has(id) && this.seedText) {
-        await this.seed(id);
+      // If the shared store is unreachable the room still has to open: falling
+      // back to this instance's memory keeps the page usable, it only loses the
+      // cross-instance part. A silent fallback would hide a broken store, so it
+      // is reported on the health endpoint and in the logs.
+      let ops = [];
+      try {
         ops = await this.store.log(id);
+        if (ops.length === 0 && this.seedRooms.has(id) && this.seedText) {
+          await this.seed(id);
+          ops = await this.store.log(id);
+        }
+      } catch (error) {
+        this.storeError = String(error && error.message ? error.message : error);
+        console.error('room store unavailable, running on instance memory:', this.storeError);
       }
       state.doc.integrateAll(ops);
       state.seq = ops.length;
@@ -207,7 +217,16 @@ export class CollabServer {
         if (!current) return;
         const room = current;
         if (msg.t === 'op') {
-          await collab.store.append(room.id, msg.op);
+          try {
+            await collab.store.append(room.id, msg.op);
+          } catch (error) {
+            // Same reason as above: the edit is already applied locally, so the
+            // room keeps working while the shared store is down.
+            collab.storeError = String(error && error.message ? error.message : error);
+            room.doc.integrate(msg.op);
+            collab.broadcast(room, { t: 'op', op: msg.op, seq: room.seq });
+            collab.scheduleState(room);
+          }
           return;
         }
         if (msg.t === 'cursor') {
