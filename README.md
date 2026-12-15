@@ -7,7 +7,7 @@
 مبني على CRDT مكتوب من الصفر (RGA + Lamport clocks) — مفيش مكتبة بتعمل الشغل ده
 بدالي، وكل قاعدة في الدمج مشروحة في الكود وفي [`docs/how-it-works.md`](docs/how-it-works.md).
 
-Live: LIVE_URL_PLACEHOLDER
+Live: https://realtime-collab-editor-one.vercel.app
 
 ![The live site](docs/screenshot.jpg)
 
@@ -20,7 +20,7 @@ Live: LIVE_URL_PLACEHOLDER
 | الترتيب | Lamport clock لكل replica + اسم الـ replica كـ tie-breaker |
 | الواجهة | JavaScript عادي (ES modules) بدون build step، ملف واحد + CRDT مشترك بين المتصفح والسيرفر |
 | الاختبارات | `node:test` — 11 اختبار (وحدة + 200 سيناريو عشوائي + تكامل WebSocket) |
-| النشر | instance مجاني، Dockerfile موجود |
+| النشر | Vercel (خطة Hobby، بدون أي تكلفة): الواجهة الثابتة من `public/`، والـ WebSocket من `api/ws.js` |
 
 ## إزاي بيحل التعارض
 
@@ -68,6 +68,21 @@ npm start          # http://localhost:3000
 | متغير | الوظيفة | الافتراضي |
 |---|---|---|
 | `PORT` | منفذ السيرفر | 3000 |
+
+## النشر
+
+المشروع منشور على Vercel من غير أي إعدادات:
+
+- `public/` بتتقدم كملفات ثابتة، و`index.html` هي الصفحة.
+- `api/ws.js` هو Vercel Function بيرجّع `http.Server` عليه `WebSocketServer`، وVercel بتعمل upgrade للاتصال على `/api/ws`. محلياً نفس منطق الغرف شغال في `server/node.mjs` اللي بينادي `listen()`.
+- `vercel.json` بيحدد `maxDuration` للـ function، والعميل بيعيد الاتصال ويعيد إرسال عملياته لما الاتصال يقفل.
+
+لو حبيتي تشغّليه على أي استضافة تانية، `Dockerfile` موجود:
+
+```bash
+docker build -t collab-editor .
+docker run -p 3000:3000 collab-editor
+```
 
 ## الاختبارات
 
@@ -143,8 +158,12 @@ docs/               شرح الدمج + نتائج البنشمارك + صورة
 
 - **مفيش قاعدة بيانات**: سجل العمليات في الذاكرة. لو السيرفر اتعمله restart المستند
   بيبدأ من جديد. مشروع حقيقي محتاج snapshot للـ document + الـ ops في قاعدة بيانات.
-- **instance واحد**: الغرف عايشة في الذاكرة جوه process واحد، فمفيش توزيع على أكتر
-  من instance. لو المستند كبر، الغرفة الواحدة لازم تتقسم أو تتحرك على Durable Object.
+- **instance واحد**: الغرف عايشة في الذاكرة جوه process واحد. على Vercel الاتصال
+  بيتثبت على instance واحدة، لكن اتنين ممكن يقعوا على instances مختلفة فميشوفوش
+  بعض. الحل الحقيقي Redis أو Durable Object للغرفة، مش موجود هنا.
+- **الاتصال بيقفل بعد مدة**: Vercel بتقفل الـ function لما توصل `maxDuration`،
+  والعميل بيعيد الاتصال في ثانية ويعيد إرسال كل عملياته (السيرفر بيرمي المكرر)،
+  فالنص بيفضل زي ما هو.
 - **نص عادي بس**: مفيش تنسيق (bold/links)، مفيش undo/redo، مفيش صور.
 - **مفيش تسجيل دخول**: أي حد عنده اللينك بيدخل، والاسم مجرد لافتة.
 - **الـ instance المجاني بينام**: أول فتح بعد فترة سكون بياخد ثواني، والتعديلات
