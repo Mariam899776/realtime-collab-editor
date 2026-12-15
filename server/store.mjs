@@ -1,4 +1,9 @@
-// Rooms live outside the function instance. Vercel can serve two visitors from
+// Rooms live outside the function instance.
+//
+// Why one interface with two backends: locally and in the tests there is one
+// process, so memory is enough. In production two visitors can be served by two
+// different instances, so the state has to live somewhere both can reach. Same
+// three operations (append, read the log, subscribe), two implementations. Vercel can serve two visitors from
 // two different instances, and memory inside one instance cannot help the other,
 // so the operation log and the "something changed" signal both live in Redis.
 // Locally (and in the tests) the same interface runs in memory.
@@ -76,6 +81,8 @@ export class RedisStore {
     const added = await this.cmd.sadd(`room:${roomId}:seen`, key);
     if (!added) return null;
     const seq = await this.cmd.rpush(`room:${roomId}:ops`, JSON.stringify(op));
+    // A demo room is not a database: a day of silence and it can go. Without a
+    // TTL an abandoned room would sit in the free tier's storage forever.
     await this.cmd.expire(`room:${roomId}:ops`, 60 * 60 * 24);
     await this.cmd.expire(`room:${roomId}:seen`, 60 * 60 * 24);
     await this.cmd.publish(`room:${roomId}`, JSON.stringify({ seq, op }));

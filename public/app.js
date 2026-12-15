@@ -56,7 +56,8 @@ function connect() {
     // Whatever I typed while offline goes out now. The server drops duplicates,
     // so sending something twice is harmless.
     // Replay my own operations. The server drops the ones it already has, and if
-    // the server restarted and lost the room, this puts my text back.
+    // the room was reset (a redeploy, a cold start), this puts my text back
+    // without me having to notice anything happened.
     for (const op of myOps) send({ t: 'op', op });
     outbox.length = 0;
     reportHash();
@@ -136,6 +137,9 @@ function reportCursor() {
 // what my replica had a moment ago and turn the difference into insert/delete
 // operations, which is what lets paste, backspace and multi-character deletes
 // all travel as normal operations.
+// Why a diff instead of listening to keydown: one paste, one backspace over a
+// selection, or one undo changes several characters at once. Diffing the text
+// before and after turns all of those into ordinary inserts and deletes.
 function pushLocalChange(nextText) {
   const before = doc.text;
   if (nextText === before) return;

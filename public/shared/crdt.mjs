@@ -3,6 +3,15 @@
 // letter right after this exact character". Positions shift as other people
 // type; identities never do. That is what lets two edits at the same spot both
 // survive instead of one overwriting the other.
+//
+// Why an id at all: with plain positions, my "insert at 12" is a lie the moment
+// anybody else types before index 12, because their edit moves everything after
+// it. An id does not move.
+//
+// Why an insert points backwards (at the character before it, not after): the
+// character before me already exists, so every replica can find it. The one
+// after me might not exist yet on a slow replica, and then there would be
+// nothing to anchor to.
 
 export function compareIds(a, b) {
   // An id is [counter, site]. Bigger counter wins, and if two counters are equal
@@ -88,6 +97,10 @@ export class Doc {
     return op;
   }
 
+  // Deletes never remove the character from the list, they only mark it. If the
+  // character really disappeared, any insert anchored to it would lose its
+  // place, and a replica that receives the two in a different order could never
+  // agree with the others. The tombstone keeps one shared history.
   delete(pos) {
     const item = this.itemAt(pos);
     if (!item) return null;
@@ -105,6 +118,8 @@ export class Doc {
       if (op.after && !this.index.has(idKey(op.after))) {
         // The character I have to sit after hasn't reached me yet. Hold on to it
         // instead of dropping it; it gets placed as soon as the anchor shows up.
+        // This is the whole reason a message arriving out of order is harmless:
+        // the buffer is a waiting room, not a bin.
         this.pending.push(op);
         return false;
       }
@@ -116,6 +131,7 @@ export class Doc {
     if (op.t === 'del') {
       const item = this.index.get(idKey(op.id));
       if (!item) {
+        // Same waiting room: a delete can arrive before the character it deletes.
         this.pending.push(op);
         return false;
       }

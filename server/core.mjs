@@ -138,6 +138,9 @@ export class CollabServer {
     });
   }
 
+  // Sending the roster after every keystroke turns one edit into a fan-out of
+  // its own (that mistake cost the benchmark two seconds of latency before it
+  // was fixed). A short delay keeps the roster fresh instead.
   scheduleState(room) {
     if (room.stateTimer) return;
     room.stateTimer = setTimeout(() => {
@@ -147,6 +150,11 @@ export class CollabServer {
     if (typeof room.stateTimer.unref === 'function') room.stateTimer.unref();
   }
 
+  // Presence travels the same road as the edits, otherwise two people on
+  // different instances type at each other without ever appearing in each
+  // other's list. Each instance re-announces its own people every 15 seconds and
+  // drops entries nobody refreshed for 45 seconds, which covers a crashed
+  // instance without a real presence service.
   startPresenceLoop(room) {
     if (room.timer) return;
     room.timer = setInterval(() => {
