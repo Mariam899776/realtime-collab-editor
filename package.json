@@ -1,0 +1,21 @@
+{
+  "name": "realtime-collab-editor",
+  "version": "1.0.0",
+  "description": "Real-time collaborative text editor built on a hand-written RGA CRDT. Two people type in the same document at the same moment and nothing gets lost.",
+  "type": "module",
+  "main": "server/node.mjs",
+  "scripts": {
+    "start": "node server/node.mjs",
+    "test": "node --test test/*.test.mjs",
+    "bench": "node bench/bench.mjs --clients 25 --edits 200"
+  },
+  "keywords": ["crdt", "real-time", "collaborative-editing", "websockets"],
+  "author": "Mariam Shebl",
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

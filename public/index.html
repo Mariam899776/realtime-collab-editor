@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shared document · Collab Editor</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <div class="brand"><span class="mark"></span> Collab Editor</div>
+      <div class="doc">document / <b id="doc-name">welcome</b></div>
+      <div class="spacer"></div>
+      <div id="status" class="status" data-state="connecting">connecting</div>
+      <div id="people" class="people"></div>
+    </header>
+
+    <main>
+      <section class="editor-wrap">
+        <textarea id="editor" spellcheck="false" autocomplete="off" placeholder="Start typing…"></textarea>
+      </section>
+
+      <aside class="panel">
+        <div class="card">
+          <h2>Convergence</h2>
+          <div id="agree" class="agree" data-state="waiting">waiting for the server</div>
+          <dl>
+            <dt>Operations</dt><dd id="ops">0</dd>
+            <dt>Characters</dt><dd id="chars">0</dd>
+            <dt>Your hash</dt><dd id="my-hash">—</dd>
+            <dt>Server hash</dt><dd id="server-hash">—</dd>
+          </dl>
+        </div>
+
+        <div class="card">
+          <h2>In this document</h2>
+          <ul id="peer-list" class="peer-list"></ul>
+        </div>
+
+        <p class="hint">
+          Open this link in a second tab and type in both. Or switch your Wi-Fi off, keep
+          typing, then switch it back on: your text is merged, not overwritten.
+        </p>
+      </aside>
+    </main>
+
+    <footer>
+      <span>Every character has an ID, so two people can type in the same place and both edits stay.</span>
+      <a href="/docs/how-it-works.md">how it works</a>
+    </footer>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
