@@ -56,7 +56,16 @@ export class MemoryStore {
 
 export class RedisStore {
   constructor(url, RedisCtor) {
-    const options = { lazyConnect: false, connectTimeout: 2000, maxRetriesPerRequest: 1, enableReadyCheck: true };
+    // Every command is bounded: without commandTimeout a client stuck retrying an
+    // unreachable host leaves commands queued forever, and the room never opens.
+    const options = {
+      lazyConnect: false,
+      connectTimeout: 2000,
+      commandTimeout: 2500,
+      maxRetriesPerRequest: 1,
+      enableReadyCheck: true,
+      retryStrategy: (times) => (times > 2 ? null : 200),
+    };
     this.cmd = new RedisCtor(url, options);
     this.sub = new RedisCtor(url, options);
     this.handlers = new Map();
