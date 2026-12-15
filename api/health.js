@@ -4,7 +4,7 @@
 import { RedisStore, MemoryStore } from '../server/store.mjs';
 import Redis from 'ioredis';
 
-const REDIS_URL = process.env.REDIS_URL || process.env.KV_URL || process.env.UPSTASH_REDIS_URL || '';
+const REDIS_URL = process.env.COLLAB_REDIS_URL || '';
 const INSTANCE = Math.random().toString(36).slice(2, 8);
 const store = REDIS_URL ? new RedisStore(REDIS_URL, Redis) : new MemoryStore();
 
