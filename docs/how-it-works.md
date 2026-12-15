@@ -20,9 +20,9 @@ When you type a character, it gets a permanent ID: a counter plus the name of th
 replica that created it.
 
 ```
-[12, "mariam"]   <- the 12th thing Mariam's replica ever created
-[13, "mariam"]
-[12, "omar"]     <- Omar's replica has its own counter
+[12, "a"]   <- the 12th thing replica A ever created
+[13, "a"]
+[12, "b"]   <- replica B has its own counter
 ```
 
 The counter only ever goes up, and it always goes above the highest counter that
@@ -33,7 +33,7 @@ An insert operation carries the ID of the new character and the ID of the charac
 sits **after**:
 
 ```js
-{ t: "ins", id: [12, "mariam"], after: [7, "seed"], ch: "l" }
+{ t: "ins", id: [12, "a"], after: [7, "seed"], ch: "l" }
 ```
 
 "Put my `l` right after the character with ID `[7, "seed"]`." That sentence stays true
@@ -46,12 +46,12 @@ after the `e` at the same moment.
 
 | Who | Operation | What they see locally |
 | --- | --- | --- |
-| Mariam | `{ ins, id: [12, "mariam"], after: [7,"seed"], ch: "l" }` | `hello` |
-| Omar | `{ ins, id: [12, "omar"], after: [7,"seed"], ch: "l" }` | `hello` |
+| Person A | `{ ins, id: [12, "a"], after: [7,"seed"], ch: "l" }` | `hello` |
+| Person B | `{ ins, id: [12, "b"], after: [7,"seed"], ch: "l" }` | `hello` |
 
 Both edits point at the same anchor, so the only question is which one goes first. The
 rule: the higher ID goes first, and when the counters are equal, the higher replica name
-wins. `[12, "omar"]` is higher than `[12, "mariam"]`, so Omar's `l` goes first. Both
+wins. `[12, "b"]` is higher than `[12, "a"]`, so Person B's `l` goes first. Both
 replicas end up with:
 
 ```
@@ -65,7 +65,7 @@ really did type an `l`. That is the honest outcome, and it is the same on both s
 With different letters it is easier to see:
 
 ```
-Mariam types "l" -> hello     Omar types "x" -> hexlo
+Person A types "l" -> hello     Person B types "x" -> hexlo
 merged: helxlo  (both letters are there, order decided by the ID rule)
 ```
 
