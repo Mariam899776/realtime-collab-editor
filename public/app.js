@@ -20,6 +20,8 @@ let sentOps = 0;
 const outbox = [];        // edits made while offline, sent on reconnect
 const myOps = [];         // everything I ever wrote, replayed on reconnect
 let hashTimer = null;
+const firstSeen = new Map();   // peerId -> when I first saw them
+const HASH_GRACE_MS = 5000;
 let cursorTimer = null;
 
 function colorFor(id) {
@@ -211,7 +213,17 @@ function render() {
   $('server-hash').textContent = serverHash || '—';
 
   const mine = doc.hash();
-  const others = peers.filter((p) => p.id !== myPeerId());
+  const now = Date.now();
+  for (const peer of peers) if (!firstSeen.has(peer.id)) firstSeen.set(peer.id, now);
+  // A peer that has not reported a hash after a few seconds is a tab that closed
+  // or never finished loading. Waiting on it would leave the badge stuck on
+  // "syncing" while the people actually here agree.
+  const counted = peers.filter((p) => {
+    if (p.id === myPeerId()) return false;
+    if (p.hash) return true;
+    return now - (firstSeen.get(p.id) || now) < HASH_GRACE_MS;
+  });
+  const others = counted;
   const everyoneHasReported = others.every((p) => p.hash);
   const agree = serverHash && mine === serverHash && others.every((p) => p.hash === serverHash);
   const box = $('agree');

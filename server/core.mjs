@@ -17,8 +17,8 @@ a minute and comes back.
 
 Try it: type in the middle of this line while someone else types at the end.`;
 
-const PEER_TTL_MS = 45000;
-const PRESENCE_EVERY_MS = 15000;
+const PEER_TTL_MS = 12000;
+const PRESENCE_EVERY_MS = 4000;
 
 export class CollabServer {
   constructor({ store = new MemoryStore(), seedText = null, seedRooms = ['welcome'] } = {}) {
@@ -183,8 +183,8 @@ export class CollabServer {
 
   // Presence travels the same road as the edits, otherwise two people on
   // different instances type at each other without ever appearing in each
-  // other's list. Each instance re-announces its own people every 15 seconds and
-  // drops entries nobody refreshed for 45 seconds, which covers a crashed
+  // other's list. Each instance re-announces its own people every few seconds and
+  // drops entries nobody refreshed, which covers a closed tab or a crashed
   // instance without a real presence service.
   startPresenceLoop(room) {
     if (room.timer) return;
