@@ -2,7 +2,7 @@
 // late joiner can catch up, and it keeps its own copy of the document so it can
 // tell everyone whether they agree. The merging rules live in shared/crdt.mjs.
 
-import { Doc, hashText, idKey } from '../shared/crdt.mjs';
+import { Doc, hashText, idKey } from '../public/shared/crdt.mjs';
 
 export const SEED_TEXT = `Welcome to the shared document.
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Doc } from '../shared/crdt.mjs';
+import { Doc } from '../public/shared/crdt.mjs';
 
 // A tiny deterministic random generator, so a failing run can be replayed.
 function mulberry32(seed) {

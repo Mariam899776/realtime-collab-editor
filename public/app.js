@@ -18,6 +18,7 @@ let serverHash = null;
 let peers = [];
 let sentOps = 0;
 const outbox = [];        // edits made while offline, sent on reconnect
+const myOps = [];         // everything I ever wrote, replayed on reconnect
 let hashTimer = null;
 let cursorTimer = null;
 
@@ -45,7 +46,7 @@ function setStatus(state, text) {
 
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  socket = new WebSocket(`${proto}://${location.host}/ws`);
+  socket = new WebSocket(`${proto}://${location.host}/api/ws`);
   setStatus('connecting', 'connecting');
 
   socket.onopen = () => {
@@ -54,7 +55,10 @@ function connect() {
     send({ t: 'join', doc: docId, name });
     // Whatever I typed while offline goes out now. The server drops duplicates,
     // so sending something twice is harmless.
-    while (outbox.length) send({ t: 'op', op: outbox.shift() });
+    // Replay my own operations. The server drops the ones it already has, and if
+    // the server restarted and lost the room, this puts my text back.
+    for (const op of myOps) send({ t: 'op', op });
+    outbox.length = 0;
     reportHash();
     reportCursor();
   };
@@ -159,6 +163,7 @@ function pushLocalChange(nextText) {
 
 function emit(op) {
   sentOps += 1;
+  myOps.push(op);
   if (!send({ t: 'op', op })) outbox.push(op);
 }
 

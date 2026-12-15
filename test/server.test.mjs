@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import { startServer } from '../server/node.mjs';
-import { Doc } from '../shared/crdt.mjs';
+import { Doc } from '../public/shared/crdt.mjs';
 
 function openClient(url, docId, name) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(url.replace('http', 'ws') + '/ws');
+    const ws = new WebSocket(url.replace('http', 'ws') + '/api/ws');
     const doc = new Doc(name);
     const client = { ws, doc, peers: [], serverHash: null, ready: false };
     ws.on('message', (raw) => {

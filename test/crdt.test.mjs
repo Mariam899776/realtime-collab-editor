@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Doc, compareIds } from '../shared/crdt.mjs';
+import { Doc, compareIds } from '../public/shared/crdt.mjs';
 
 test('typing and deleting on one replica', () => {
   const doc = new Doc('a');

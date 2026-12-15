@@ -4,7 +4,7 @@
 
 import WebSocket from 'ws';
 import { startServer } from '../server/node.mjs';
-import { Doc } from '../shared/crdt.mjs';
+import { Doc } from '../public/shared/crdt.mjs';
 
 const args = process.argv.slice(2);
 function arg(name, fallback) {

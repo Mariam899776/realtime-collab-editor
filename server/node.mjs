@@ -23,7 +23,6 @@ const TYPES = {
 function resolveFile(urlPath) {
   const clean = decodeURIComponent(urlPath.split('?')[0]);
   if (clean === '/' || clean === '') return path.join(root, 'public', 'index.html');
-  if (clean.startsWith('/shared/')) return path.join(root, 'shared', path.basename(clean));
   const candidate = path.join(root, 'public', path.normalize(clean).replace(/^(\.\.[/\\])+/, ''));
   return candidate.startsWith(path.join(root, 'public')) ? candidate : null;
 }
@@ -52,7 +51,7 @@ export function startServer({ port = 0, seed = true } = {}) {
     });
   });
 
-  const wss = new WebSocketServer({ server, path: '/ws' });
+  const wss = new WebSocketServer({ server, path: '/api/ws' });
   let counter = 0;
 
   wss.on('connection', (ws) => {
