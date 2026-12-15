@@ -1,8 +1,13 @@
 // The server is a replica too, not the boss. It keeps the log of operations so a
 // late joiner can catch up, and it keeps its own copy of the document so it can
-// tell everyone whether they agree. The merging rules live in shared/crdt.mjs.
+// tell everyone whether they agree. The merging rules live in public/shared/crdt.mjs.
+//
+// The log and the presence roster do not live in this process: Vercel can serve
+// two visitors from two different instances, so both go through server/store.mjs
+// (Redis in production, memory locally and in the tests).
 
 import { Doc, hashText, idKey } from '../public/shared/crdt.mjs';
+import { MemoryStore } from './store.mjs';
 
 export const SEED_TEXT = `Welcome to the shared document.
 
@@ -12,152 +17,206 @@ a minute and comes back.
 
 Try it: type in the middle of this line while someone else types at the end.`;
 
-class Room {
-  constructor(id, seedText) {
-    this.id = id;
-    this.doc = new Doc('server');
-    this.log = [];
-    this.seen = new Set();
-    this.peers = new Map();
-    if (seedText) this._seed(seedText);
+const PEER_TTL_MS = 45000;
+const PRESENCE_EVERY_MS = 15000;
+
+export class CollabServer {
+  constructor({ store = new MemoryStore(), seedText = null, seedRooms = ['welcome'] } = {}) {
+    this.store = store;
+    this.seedText = seedText;
+    this.seedRooms = new Set(seedRooms);
+    this.states = new Map();
+    this.pending = new Map();
   }
 
-  _seed(text) {
+  // A room's local state: the document this instance has rebuilt, the sockets
+  // connected to this instance, and the roster of everyone in the room anywhere.
+  async room(id) {
+    if (this.states.has(id)) return this.states.get(id);
+    if (this.pending.has(id)) return this.pending.get(id);
+    const building = (async () => {
+      const state = {
+        id,
+        doc: new Doc('server'),
+        peers: new Map(),        // peerId -> {id, name, pos, hash, send, lastSeen}
+        seq: 0,
+        timer: null,
+      };
+      let ops = await this.store.log(id);
+      if (ops.length === 0 && this.seedRooms.has(id) && this.seedText) {
+        await this.seed(id);
+        ops = await this.store.log(id);
+      }
+      state.doc.integrateAll(ops);
+      state.seq = ops.length;
+      this.store.subscribe(id, (message) => this.onStoreMessage(state, message));
+      return state;
+    })();
+    this.pending.set(id, building);
+    const state = await building;
+    this.pending.delete(id);
+    this.states.set(id, state);
+    return state;
+  }
+
+  // For tests and health checks: the room this instance has already built.
+  roomSync(id) {
+    return this.states.get(id) || null;
+  }
+
+  async seed(roomId) {
     let prev = null;
     let counter = 0;
-    for (const ch of text) {
+    for (const ch of this.seedText) {
       counter += 1;
       const op = { t: 'ins', id: [counter, 'seed'], after: prev, ch };
       prev = op.id;
-      this._push(op);
+      await this.store.append(roomId, op);
     }
   }
 
-  get seq() {
-    return this.log.length;
+  onStoreMessage(room, message) {
+    if (message.op) {
+      room.doc.integrate(message.op);
+      room.seq = message.seq || room.seq;
+      this.broadcast(room, { t: 'op', op: message.op, seq: room.seq });
+      this.scheduleState(room);
+      return;
+    }
+    if (message.presence) {
+      for (const peer of message.presence) {
+        const known = room.peers.get(peer.id);
+        room.peers.set(peer.id, {
+          id: peer.id,
+          name: peer.name,
+          pos: peer.pos || 0,
+          hash: peer.hash || null,
+          send: known ? known.send : null,
+          lastSeen: Date.now(),
+        });
+      }
+      this.scheduleState(room);
+      return;
+    }
+    if (message.cursor) {
+      const peer = room.peers.get(message.cursor.id);
+      if (peer) peer.pos = message.cursor.pos;
+      this.broadcast(room, { t: 'cursor', from: message.cursor.id, pos: message.cursor.pos });
+      this.scheduleState(room);
+      return;
+    }
+    if (message.hash) {
+      const peer = room.peers.get(message.hash.id);
+      if (peer) peer.hash = message.hash.hash;
+      this.scheduleState(room);
+      return;
+    }
+    if (message.left) {
+      room.peers.delete(message.left);
+      this.scheduleState(room);
+    }
   }
 
-  get hash() {
-    return hashText(this.doc.text);
-  }
-
-  peerList() {
-    return [...this.peers.entries()].map(([id, p]) => ({ id, name: p.name, pos: p.pos, hash: p.hash }));
-  }
-
-  // Store an operation once. Returns its sequence number, or null if we already
-  // had it (the same edit can arrive twice after a reconnect).
-  _push(op) {
-    const key = (op.t === 'ins' ? 'i' : 'd') + idKey(op.id);
-    if (this.seen.has(key)) return null;
-    this.seen.add(key);
-    this.doc.integrate(op);
-    this.log.push(op);
-    return this.log.length;
-  }
-
-  join(peerId, name, send) {
-    this.peers.set(peerId, { name: name || 'Guest', pos: 0, hash: null, send });
-    return { seq: this.seq, ops: this.log, peers: this.peerList() };
-  }
-
-  leave(peerId) {
-    this.peers.delete(peerId);
-  }
-
-  // Telling everyone who is in the room is useful, but doing it after every
-  // single keystroke turns one edit into a fan-out of its own. A short delay
-  // keeps the room list fresh without the extra traffic.
-  scheduleState(delay = 50) {
-    if (this._stateTimer) return;
-    this._stateTimer = setTimeout(() => {
-      this._stateTimer = null;
-      this.broadcast({ t: 'state', seq: this.seq, serverHash: this.hash, peers: this.peerList() });
-    }, delay);
-    if (typeof this._stateTimer.unref === 'function') this._stateTimer.unref();
-  }
-
-  broadcast(msg, exceptId = null) {
-    for (const [id, peer] of this.peers) {
-      if (id === exceptId) continue;
+  broadcast(room, msg) {
+    for (const peer of room.peers.values()) {
+      if (!peer.send) continue;
       try {
         peer.send(msg);
       } catch {
-        // A peer that died mid-broadcast is not allowed to break the room.
+        // A socket that died mid-broadcast must not break the room.
       }
     }
   }
-}
 
-export class CollabServer {
-  constructor({ seedText = null, seedRooms = ['welcome'] } = {}) {
-    this.rooms = new Map();
-    this.seedText = seedText;
-    this.seedRooms = new Set(seedRooms);
+  peerList(room) {
+    return [...room.peers.values()].map((p) => ({ id: p.id, name: p.name, pos: p.pos, hash: p.hash }));
   }
 
-  room(id) {
-    let room = this.rooms.get(id);
-    if (!room) {
-      room = new Room(id, this.seedRooms.has(id) ? this.seedText : null);
-      this.rooms.set(id, room);
-    }
-    return room;
+  announce(room, peers) {
+    return this.store.publish(room.id, {
+      presence: peers.map((p) => ({ id: p.id, name: p.name, pos: p.pos, hash: p.hash })),
+    });
   }
 
-  // One connection. The transport (WebSocket, in server/node.mjs) only has to
-  // hand us parsed messages and a way to send replies.
+  scheduleState(room) {
+    if (room.stateTimer) return;
+    room.stateTimer = setTimeout(() => {
+      room.stateTimer = null;
+      this.broadcast(room, { t: 'state', seq: room.seq, serverHash: hashText(room.doc.text), peers: this.peerList(room) });
+    }, 40);
+    if (typeof room.stateTimer.unref === 'function') room.stateTimer.unref();
+  }
+
+  startPresenceLoop(room) {
+    if (room.timer) return;
+    room.timer = setInterval(() => {
+      const local = [...room.peers.values()].filter((p) => p.send);
+      if (local.length === 0) return;
+      const cutoff = Date.now() - PEER_TTL_MS;
+      for (const [id, peer] of room.peers) {
+        if (!peer.send && peer.lastSeen < cutoff) room.peers.delete(id);
+      }
+      this.announce(room, local);
+      this.scheduleState(room);
+    }, PRESENCE_EVERY_MS);
+    if (typeof room.timer.unref === 'function') room.timer.unref();
+  }
+
+  // One connection. The transport only has to hand us parsed messages and a way
+  // to send replies.
   connect(peerId, send) {
     const collab = this;
     let current = null;
 
-    const pushState = (room) => room.scheduleState();
-
     const leave = () => {
       if (!current) return;
       const room = current;
-      room.leave(peerId);
       current = null;
-      pushState(room);
+      room.peers.delete(peerId);
+      collab.store.publish(room.id, { left: peerId });
+      collab.scheduleState(room);
     };
 
     return {
       peerId,
-      handle(msg) {
+      async handle(msg) {
         if (!msg || typeof msg.t !== 'string') return;
         if (msg.t === 'join') {
           leave();
-          const room = collab.room(String(msg.doc || 'welcome'));
+          const room = await collab.room(String(msg.doc || 'welcome'));
           current = room;
-          const snapshot = room.join(peerId, msg.name, send);
-          send({ t: 'welcome', doc: room.id, peerId, ...snapshot });
-          pushState(room);
+          const peer = { id: peerId, name: msg.name || 'Guest', pos: 0, hash: null, send, lastSeen: Date.now() };
+          room.peers.set(peerId, peer);
+          const ops = await collab.store.log(room.id);
+          room.doc.integrateAll(ops);
+          room.seq = ops.length;
+          send({ t: 'welcome', doc: room.id, peerId, seq: ops.length, ops, peers: collab.peerList(room) });
+          collab.announce(room, [peer]);
+          collab.startPresenceLoop(room);
+          collab.scheduleState(room);
           return;
         }
         if (!current) return;
         const room = current;
         if (msg.t === 'op') {
-          const seq = room._push(msg.op);
-          if (seq === null) return;
-          // Everyone gets the operation, including the sender: its own copy is
-          // already applied, and applying it twice is a no-op, so this also
-          // confirms the server stored it.
-          room.broadcast({ t: 'op', op: msg.op, seq });
-          pushState(room);
+          await collab.store.append(room.id, msg.op);
           return;
         }
         if (msg.t === 'cursor') {
           const peer = room.peers.get(peerId);
           if (!peer) return;
           peer.pos = Number(msg.pos) || 0;
-          room.broadcast({ t: 'cursor', from: peerId, name: peer.name, pos: peer.pos }, peerId);
+          peer.lastSeen = Date.now();
+          collab.store.publish(room.id, { cursor: { id: peerId, pos: peer.pos } });
           return;
         }
         if (msg.t === 'hash') {
           const peer = room.peers.get(peerId);
           if (!peer) return;
           peer.hash = String(msg.h || '');
-          pushState(room);
+          peer.lastSeen = Date.now();
+          collab.store.publish(room.id, { hash: { id: peerId, hash: peer.hash } });
+          collab.scheduleState(room);
         }
       },
       close: leave,

@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import Redis from 'ioredis';
 import { CollabServer, SEED_TEXT } from './core.mjs';
+import { RedisStore, MemoryStore } from './store.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
@@ -28,12 +30,14 @@ function resolveFile(urlPath) {
 }
 
 export function startServer({ port = 0, seed = true } = {}) {
-  const collab = new CollabServer({ seedText: seed ? SEED_TEXT : null });
+  const redisUrl = process.env.REDIS_URL || '';
+  const store = redisUrl ? new RedisStore(redisUrl, Redis) : new MemoryStore();
+  const collab = new CollabServer({ seedText: seed ? SEED_TEXT : null, store });
 
   const server = http.createServer((req, res) => {
     if (req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, rooms: collab.rooms.size }));
+      res.end(JSON.stringify({ ok: true, rooms: collab.states.size }));
       return;
     }
     const file = resolveFile(req.url || '/');
@@ -68,7 +72,7 @@ export function startServer({ port = 0, seed = true } = {}) {
       } catch {
         return;
       }
-      conn.handle(msg);
+      void conn.handle(msg).catch(() => {});
     });
     ws.on('close', () => conn.close());
     ws.on('error', () => conn.close());

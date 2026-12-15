@@ -53,7 +53,7 @@ test('two clients typing at once end up with the same text', async () => {
       b.ws.send(JSON.stringify({ t: 'op', op: b.doc.insert(b.doc.length, ch.toUpperCase()) }));
     }
 
-    await waitFor(() => a.doc.hash() === server.collab.room('room-a').hash && b.doc.hash() === a.doc.hash());
+    await waitFor(() => a.doc.hash() === server.collab.roomSync('room-a').doc.hash() && b.doc.hash() === a.doc.hash());
     assert.equal(a.doc.text.length, 12);
     assert.equal(a.doc.text, b.doc.text);
 
@@ -92,7 +92,7 @@ test('a client that goes offline and comes back keeps its offline edits', async 
     const b2 = await openClient(server.url, 'room-b', 'b');
     for (const op of offline) b2.ws.send(JSON.stringify({ t: 'op', op }));
 
-    await waitFor(() => a.doc.hash() === server.collab.room('room-b').hash && b2.doc.hash() === a.doc.hash());
+    await waitFor(() => a.doc.hash() === server.collab.roomSync('room-b').doc.hash() && b2.doc.hash() === a.doc.hash());
     assert.equal(a.doc.text, b2.doc.text);
     assert.ok(a.doc.text.includes('offline'));
     assert.ok(a.doc.text.includes('L'));

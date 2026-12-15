@@ -40,7 +40,7 @@ class BenchClient {
 
   connect(url) {
     return new Promise((resolve, reject) => {
-      this.ws = new WebSocket(`${url.replace('http', 'ws')}/ws`);
+      this.ws = new WebSocket(`${url.replace('http', 'ws')}/api/ws`);
       this.ws.on('error', reject);
       this.ws.on('open', () => {
         this.ws.send(JSON.stringify({ t: 'join', doc: DOC, name: `client-${this.index}` }));
@@ -95,14 +95,14 @@ const started = performance.now();
 await Promise.all(clients.map((c) => c.type(EDITS)));
 const typingDone = performance.now();
 
-const room = server.collab.room(DOC);
+const room = server.collab.roomSync(DOC);
 let convergedAt = null;
 let lastHash = null;
 let stableSince = performance.now();
 
 while (performance.now() - started < 60000) {
   await new Promise((r) => setTimeout(r, 10));
-  const hash = room.hash;
+  const hash = room.doc.hash();
   const allSame = clients.every((c) => c.doc.hash() === hash);
   if (allSame && hash === lastHash) {
     if (performance.now() - stableSince >= 200) {
@@ -133,8 +133,8 @@ console.log(
 );
 console.log(`throughput             ${convergedAt ? Math.round((totalOps / (convergedAt - started)) * 1000) : 0} ops/s`);
 console.log(`echo latency p50/p95   ${percentile(latencies, 50).toFixed(1)} / ${percentile(latencies, 95).toFixed(1)} ms`);
-console.log(`all replicas identical ${clients.every((c) => c.doc.hash() === room.hash) ? 'yes' : 'NO'}`);
-console.log(`document hash          ${room.hash}`);
+console.log(`all replicas identical ${clients.every((c) => c.doc.hash() === room.doc.hash()) ? 'yes' : 'NO'}`);
+console.log(`document hash          ${room.doc.hash()}`);
 console.log('');
 
 for (const client of clients) client.close();

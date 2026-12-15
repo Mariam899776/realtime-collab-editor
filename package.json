@@ -9,10 +9,16 @@
     "test": "node --test test/*.test.mjs",
     "bench": "node bench/bench.mjs --clients 25 --edits 200"
   },
-  "keywords": ["crdt", "real-time", "collaborative-editing", "websockets"],
+  "keywords": [
+    "crdt",
+    "real-time",
+    "collaborative-editing",
+    "websockets"
+  ],
   "author": "Mariam Shebl",
   "license": "MIT",
   "dependencies": {
+    "ioredis": "^6.2.0",
     "ws": "^8.18.0"
   },
   "engines": {
