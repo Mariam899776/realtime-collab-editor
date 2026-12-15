@@ -48,10 +48,24 @@ export class CollabServer {
       // is reported on the health endpoint and in the logs.
       let ops = [];
       try {
-        ops = await this.store.log(id);
+        // A room must open immediately. If the shared store is slow or down we
+        // stop waiting after 600ms and carry on with what we have, because a
+        // visitor staring at "waiting for the server" is worse than a room that
+        // only has this instance's edits.
+        ops = await Promise.race([
+          this.store.log(id),
+          new Promise((resolve) => setTimeout(() => resolve(null), 600)),
+        ]);
+        if (ops === null) {
+          this.storeError = 'store read timed out';
+          ops = [];
+        }
         if (ops.length === 0 && this.seedRooms.has(id) && this.seedText) {
-          await this.seed(id);
-          ops = await this.store.log(id);
+          await Promise.race([this.seed(id), new Promise((r) => setTimeout(r, 600))]);
+          ops = (await Promise.race([
+            this.store.log(id),
+            new Promise((r) => setTimeout(() => r([]), 600)),
+          ])) || [];
         }
       } catch (error) {
         this.storeError = String(error && error.message ? error.message : error);
