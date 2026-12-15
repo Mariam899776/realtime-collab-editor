@@ -59,7 +59,14 @@ export class CollabServer {
       }
       state.doc.integrateAll(ops);
       state.seq = ops.length;
-      this.store.subscribe(id, (message) => this.onStoreMessage(state, message));
+      try {
+        this.store.subscribe(id, (message) => this.onStoreMessage(state, message));
+      } catch (error) {
+        // Same rule as the log: a broken subscription must not stop the room
+        // from opening, it only stops it from hearing other instances.
+        this.storeError = String(error && error.message ? error.message : error);
+        console.error('room subscription unavailable:', this.storeError);
+      }
       return state;
     })();
     this.pending.set(id, building);
