@@ -1,0 +1,152 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة المالك - المحرر المشترك</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f4f1ec;color:#231d22;margin:0;padding:24px}
+.wrap{max-width:900px;margin:0 auto}
+h1{font-size:22px;margin:0 0 4px}
+p.hint{color:#6b6169;margin:0 0 18px;font-size:14px}
+.card{background:#fff;border:1px solid #e3dbd4;border-radius:12px;padding:16px;margin-bottom:16px}
+label{display:block;font-size:13px;color:#4a4148;margin:10px 0 4px}
+input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #d8d0c9;border-radius:8px;font-size:15px}
+button{background:#7a3e5c;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:15px;cursor:pointer}
+button.ghost{background:#fff;color:#7a3e5c;border:1px solid #d9c9d3}
+button.danger{background:#fff;color:#a3243b;border:1px solid #e3b6bf}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:right;padding:8px;border-bottom:1px solid #eee}
+th{color:#6b6169;font-weight:500}
+tr.room{cursor:pointer}
+tr.room:hover{background:#faf5f8}
+pre{white-space:pre-wrap;background:#fbf8f5;border:1px solid #eee;border-radius:8px;padding:12px;max-height:320px;overflow:auto;font-size:14px}
+.err{color:#a3243b;font-size:14px;min-height:18px}
+.hidden{display:none}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+</style></head><body><div class="wrap">
+<h1>لوحة المالك</h1>
+<p class="hint">الغرف المحفوظة في قاعدة البيانات، وطول كل مستند، وآخر نشاط. كل غرفة بتتحفظ عملية بعملية.</p>
+
+<div id="login" class="card hidden">
+  <h2 id="loginTitle" style="font-size:17px;margin:0 0 6px">دخول المالك</h2>
+  <p class="hint" id="loginHint">اكتب الباسورد.</p>
+  <label>الباسورد<input id="password" type="password" autocomplete="current-password"></label>
+  <div id="setupRow" class="hidden">
+    <label>ADMIN_SETUP_TOKEN<input id="setupToken" type="password" autocomplete="off"></label>
+    <p class="hint">قيمة المتغير على السيرفر. بتتطلب مع أول باسورد بس.</p>
+  </div>
+  <p class="err" id="loginErr"></p>
+  <button id="loginBtn">دخول</button>
+</div>
+
+<div id="dash" class="hidden">
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <strong>الغرف</strong>
+      <div class="row">
+        <button class="ghost" id="refresh">تحديث</button>
+        <button class="ghost" id="logout">خروج</button>
+      </div>
+    </div>
+    <table><thead><tr><th>الغرفة</th><th>عمليات</th><th>حروف</th><th>آخر نشاط</th><th></th></tr></thead>
+    <tbody id="rooms"></tbody></table>
+    <p class="hint" id="roomsEmpty" style="margin-top:10px">لسه مفيش غرف محفوظة.</p>
+  </div>
+  <div class="card hidden" id="viewCard">
+    <div class="row" style="justify-content:space-between">
+      <strong id="viewTitle">الغرفة</strong>
+      <div class="row">
+        <button class="ghost" id="closeView">إغلاق</button>
+        <button class="danger" id="clearRoom">مسح الغرفة</button>
+      </div>
+    </div>
+    <pre id="viewText"></pre>
+  </div>
+  <div class="card">
+    <strong>تغيير الباسورد</strong>
+    <label>الباسورد الحالي<input id="curPw" type="password" autocomplete="current-password"></label>
+    <label>الباسورد الجديد<input id="newPw" type="password" autocomplete="new-password"></label>
+    <p class="err" id="pwErr"></p>
+    <button id="pwBtn">حفظ</button>
+  </div>
+</div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+let current = '';
+async function api(path, opts = {}) {
+  const res = await fetch(path, { headers: { 'content-type': 'application/json' }, ...opts });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+function show(id, on) { $(id).classList.toggle('hidden', !on); }
+
+async function boot() {
+  try {
+    const s = await api('/api/admin/state');
+    if (s.authed) { show('login', false); show('dash', true); loadRooms(); }
+    else {
+      show('login', true); show('dash', false);
+      if (!s.passwordSet) {
+        $('loginTitle').textContent = 'أول مرة: اختاري باسورد';
+        $('loginHint').textContent = 'الباسورد ده بتاعك لوحدك، وهو اللي هيفتح اللوحة من دلوقتي.';
+        show('setupRow', true);
+      }
+    }
+  } catch (e) { $('loginErr').textContent = e.message; show('login', true); }
+}
+
+$('loginBtn').onclick = async () => {
+  $('loginErr').textContent = '';
+  try {
+    await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: $('password').value, setup_token: $('setupToken').value }) });
+    $('password').value = ''; $('setupToken').value = '';
+    await boot();
+  } catch (e) { $('loginErr').textContent = e.message; }
+};
+$('logout').onclick = async () => { await api('/api/admin/logout', { method: 'POST' }); location.reload(); };
+$('refresh').onclick = () => loadRooms();
+
+async function loadRooms() {
+  const tbody = $('rooms'); tbody.innerHTML = '';
+  try {
+    const { rooms } = await api('/api/admin/rooms');
+    $('roomsEmpty').classList.toggle('hidden', rooms.length > 0);
+    for (const r of rooms) {
+      const tr = document.createElement('tr');
+      tr.className = 'room';
+      const when = new Date(r.updated).toLocaleString('ar-EG');
+      tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td>';
+      tr.children[0].textContent = r.id;
+      tr.children[1].textContent = r.ops;
+      tr.children[2].textContent = r.chars;
+      tr.children[3].textContent = when;
+      tr.onclick = () => openRoom(r.id);
+      tbody.appendChild(tr);
+    }
+  } catch (e) { $('roomsEmpty').textContent = e.message; $('roomsEmpty').classList.remove('hidden'); }
+}
+
+async function openRoom(id) {
+  current = id;
+  const data = await api('/api/admin/rooms/' + encodeURIComponent(id));
+  $('viewTitle').textContent = 'الغرفة: ' + id + ' — ' + data.ops + ' عملية، ' + data.chars + ' حرف';
+  $('viewText').textContent = data.text;
+  show('viewCard', true);
+}
+$('closeView').onclick = () => { show('viewCard', false); current = ''; };
+$('clearRoom').onclick = async () => {
+  if (!current) return;
+  if (!confirm('مسح كل عمليات الغرفة ' + current + '؟ ده مش بيترجع.')) return;
+  await api('/api/admin/rooms/' + encodeURIComponent(current), { method: 'DELETE' });
+  show('viewCard', false); current = ''; loadRooms();
+};
+$('pwBtn').onclick = async () => {
+  $('pwErr').textContent = '';
+  try {
+    await api('/api/admin/password', { method: 'POST', body: JSON.stringify({ current: $('curPw').value, next: $('newPw').value }) });
+    $('curPw').value = ''; $('newPw').value = '';
+    alert('اتغير');
+  } catch (e) { $('pwErr').textContent = e.message; }
+};
+boot();
+</script></body></html>

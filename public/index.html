@@ -37,6 +37,21 @@
           <ul id="peer-list" class="peer-list"></ul>
         </div>
 
+        <div class="card">
+          <h2>What is saved</h2>
+          <p class="hint" style="margin:0">
+            Every edit is written to a Postgres database as an operation, so this document
+            survives a redeploy, a restart and a reconnect: close the tab, come back later,
+            the text is still here.
+          </p>
+          <p class="hint" style="margin:8px 0 0">
+            Two tabs that land on the same server instance see each other's typing
+            immediately. Two visitors who land on different instances can take up to a
+            second to see each other, because the shared log is read on a short poll. The
+            document still merges correctly either way.
+          </p>
+        </div>
+
         <p class="hint">
           Open this link in a second tab and type in both. Or switch your Wi-Fi off, keep
           typing, then switch it back on: your text is merged, not overwritten.
@@ -46,6 +61,7 @@
 
     <footer>
       <span>Every character has an ID, so two people can type in the same place and both edits stay.</span>
+      <a href="/admin">owner page</a>
       <a href="https://github.com/Mariam899776/realtime-collab-editor/blob/main/docs/how-it-works.md">how it works</a>
     </footer>
 

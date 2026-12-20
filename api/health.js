@@ -10,5 +10,5 @@ const store = REDIS_URL ? new RedisStore(REDIS_URL, Redis) : new MemoryStore();
 
 export default function handler(req, res) {
   res.setHeader('cache-control', 'no-store');
-  res.status(200).json({ ok: true, instance: INSTANCE, store: REDIS_URL ? 'redis' : 'memory' });
+  res.status(200).json({ ok: true, instance: INSTANCE, store: process.env.DATABASE_URL ? 'postgres' : REDIS_URL ? 'redis' : 'memory' });
 }
