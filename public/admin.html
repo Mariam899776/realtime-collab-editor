@@ -1,6 +1,6 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>لوحة المالك - المحرر المشترك</title>
+<title>Owner page - Collab Editor</title>
 <style>
 body{font-family:system-ui,sans-serif;background:#f4f1ec;color:#231d22;margin:0;padding:24px}
 .wrap{max-width:900px;margin:0 auto}
@@ -13,7 +13,7 @@ button{background:#7a3e5c;color:#fff;border:0;border-radius:8px;padding:10px 16p
 button.ghost{background:#fff;color:#7a3e5c;border:1px solid #d9c9d3}
 button.danger{background:#fff;color:#a3243b;border:1px solid #e3b6bf}
 table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{text-align:right;padding:8px;border-bottom:1px solid #eee}
+th,td{text-align:left;padding:8px;border-bottom:1px solid #eee}
 th{color:#6b6169;font-weight:500}
 tr.room{cursor:pointer}
 tr.room:hover{background:#faf5f8}
@@ -22,50 +22,50 @@ pre{white-space:pre-wrap;background:#fbf8f5;border:1px solid #eee;border-radius:
 .hidden{display:none}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 </style></head><body><div class="wrap">
-<h1>لوحة المالك</h1>
-<p class="hint">الغرف المحفوظة في قاعدة البيانات، وطول كل مستند، وآخر نشاط. كل غرفة بتتحفظ عملية بعملية.</p>
+<h1>Owner page</h1>
+<p class="hint">The rooms saved in the database, how long each document is, and when it was last active. Every room is saved operation by operation.</p>
 
 <div id="login" class="card hidden">
-  <h2 id="loginTitle" style="font-size:17px;margin:0 0 6px">دخول المالك</h2>
-  <p class="hint" id="loginHint">اكتب الباسورد.</p>
-  <label>الباسورد<input id="password" type="password" autocomplete="current-password"></label>
+  <h2 id="loginTitle" style="font-size:17px;margin:0 0 6px">Owner sign in</h2>
+  <p class="hint" id="loginHint">Type the password.</p>
+  <label>Password<input id="password" type="password" autocomplete="current-password"></label>
   <div id="setupRow" class="hidden">
     <label>ADMIN_SETUP_TOKEN<input id="setupToken" type="password" autocomplete="off"></label>
-    <p class="hint">قيمة المتغير على السيرفر. بتتطلب مع أول باسورد بس.</p>
+    <p class="hint">The value of the variable on the server. It is only needed with the first password.</p>
   </div>
   <p class="err" id="loginErr"></p>
-  <button id="loginBtn">دخول</button>
+  <button id="loginBtn">Sign in</button>
 </div>
 
 <div id="dash" class="hidden">
   <div class="card">
     <div class="row" style="justify-content:space-between">
-      <strong>الغرف</strong>
+      <strong>Rooms</strong>
       <div class="row">
-        <button class="ghost" id="refresh">تحديث</button>
-        <button class="ghost" id="logout">خروج</button>
+        <button class="ghost" id="refresh">Refresh</button>
+        <button class="ghost" id="logout">Sign out</button>
       </div>
     </div>
-    <table><thead><tr><th>الغرفة</th><th>عمليات</th><th>حروف</th><th>آخر نشاط</th><th></th></tr></thead>
+    <table><thead><tr><th>Room</th><th>Operations</th><th>Characters</th><th>Last active</th><th></th></tr></thead>
     <tbody id="rooms"></tbody></table>
-    <p class="hint" id="roomsEmpty" style="margin-top:10px">لسه مفيش غرف محفوظة.</p>
+    <p class="hint" id="roomsEmpty" style="margin-top:10px">No rooms saved yet.</p>
   </div>
   <div class="card hidden" id="viewCard">
     <div class="row" style="justify-content:space-between">
-      <strong id="viewTitle">الغرفة</strong>
+      <strong id="viewTitle">Room</strong>
       <div class="row">
-        <button class="ghost" id="closeView">إغلاق</button>
-        <button class="danger" id="clearRoom">مسح الغرفة</button>
+        <button class="ghost" id="closeView">Close</button>
+        <button class="danger" id="clearRoom">Clear room</button>
       </div>
     </div>
     <pre id="viewText"></pre>
   </div>
   <div class="card">
-    <strong>تغيير الباسورد</strong>
-    <label>الباسورد الحالي<input id="curPw" type="password" autocomplete="current-password"></label>
-    <label>الباسورد الجديد<input id="newPw" type="password" autocomplete="new-password"></label>
+    <strong>Change password</strong>
+    <label>Current password<input id="curPw" type="password" autocomplete="current-password"></label>
+    <label>New password<input id="newPw" type="password" autocomplete="new-password"></label>
     <p class="err" id="pwErr"></p>
-    <button id="pwBtn">حفظ</button>
+    <button id="pwBtn">Save</button>
   </div>
 </div>
 </div>
@@ -87,8 +87,8 @@ async function boot() {
     else {
       show('login', true); show('dash', false);
       if (!s.passwordSet) {
-        $('loginTitle').textContent = 'أول مرة: اختاري باسورد';
-        $('loginHint').textContent = 'الباسورد ده بتاعك لوحدك، وهو اللي هيفتح اللوحة من دلوقتي.';
+        $('loginTitle').textContent = 'First time: choose a password';
+        $('loginHint').textContent = 'This password is yours alone, and it opens the panel from now on.';
         show('setupRow', true);
       }
     }
@@ -114,7 +114,7 @@ async function loadRooms() {
     for (const r of rooms) {
       const tr = document.createElement('tr');
       tr.className = 'room';
-      const when = new Date(r.updated).toLocaleString('ar-EG');
+      const when = new Date(r.updated).toLocaleString('en-GB');
       tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td>';
       tr.children[0].textContent = r.id;
       tr.children[1].textContent = r.ops;
@@ -129,14 +129,14 @@ async function loadRooms() {
 async function openRoom(id) {
   current = id;
   const data = await api('/api/admin/rooms/' + encodeURIComponent(id));
-  $('viewTitle').textContent = 'الغرفة: ' + id + ' — ' + data.ops + ' عملية، ' + data.chars + ' حرف';
+  $('viewTitle').textContent = 'Room: ' + id + ' — ' + data.ops + ' operations, ' + data.chars + ' characters';
   $('viewText').textContent = data.text;
   show('viewCard', true);
 }
 $('closeView').onclick = () => { show('viewCard', false); current = ''; };
 $('clearRoom').onclick = async () => {
   if (!current) return;
-  if (!confirm('مسح كل عمليات الغرفة ' + current + '؟ ده مش بيترجع.')) return;
+  if (!confirm('Delete every operation in room ' + current + '? This cannot be undone.')) return;
   await api('/api/admin/rooms/' + encodeURIComponent(current), { method: 'DELETE' });
   show('viewCard', false); current = ''; loadRooms();
 };
@@ -145,7 +145,7 @@ $('pwBtn').onclick = async () => {
   try {
     await api('/api/admin/password', { method: 'POST', body: JSON.stringify({ current: $('curPw').value, next: $('newPw').value }) });
     $('curPw').value = ''; $('newPw').value = '';
-    alert('اتغير');
+    alert('Password changed');
   } catch (e) { $('pwErr').textContent = e.message; }
 };
 boot();

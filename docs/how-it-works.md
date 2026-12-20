@@ -1,10 +1,5 @@
 # How conflict resolution works here
 
-**بالعربي في سطرين:** كل حرف في المستند له رقم هوية ثابت، ومحدش بيقول "حطّي حرفك في
-المكان رقم ١٢"، كل واحد بيقول "حطّ حرفي بعد الحرف ده بالظبط". لما اتنين يكتبوا في نفس
-المكان، الترتيب بيتحدد بقاعدة واحدة كل الأجهزة بتحسبها بنفس النتيجة، فمفيش تعديل بيضيع
-ومفيش تعديل بيتكرر.
-
 ## The problem with positions
 
 A normal text editor thinks in positions. "Insert `x` at index 5", "delete index 9".
