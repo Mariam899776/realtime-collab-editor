@@ -1,7 +1,17 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "api/ws.js": { "maxDuration": 300 },
-    "api/admin/[...slug].js": { "maxDuration": 30 }
-  }
+    "api/ws.js": {
+      "maxDuration": 300
+    },
+    "api/admin/[...slug].js": {
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/admin",
+      "destination": "/admin.html"
+    }
+  ]
 }
