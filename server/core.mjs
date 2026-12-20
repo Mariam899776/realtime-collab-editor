@@ -61,10 +61,13 @@ export class CollabServer {
           ops = [];
         }
         if (ops.length === 0 && this.seedRooms.has(id) && this.seedText) {
-          await Promise.race([this.seed(id), new Promise((r) => setTimeout(r, 600))]);
+          // Writing the seed one operation at a time to a networked store takes longer
+          // than a local map, so the seed gets its own budget: a half-written welcome
+          // document would be worse than a slow first load, and the seed only runs once.
+          await Promise.race([this.seed(id), new Promise((r) => setTimeout(r, 20000))]);
           ops = (await Promise.race([
             this.store.log(id),
-            new Promise((r) => setTimeout(() => r([]), 600)),
+            new Promise((r) => setTimeout(() => r([]), 4000)),
           ])) || [];
         }
       } catch (error) {
