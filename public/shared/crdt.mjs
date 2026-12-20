@@ -91,7 +91,13 @@ export class Doc {
 
   // Local edit. The operation returned is what goes on the wire.
   insert(pos, ch) {
-    const after = pos <= 0 ? null : this.idAt(pos - 1);
+    // A position past the end of the document means the editor is working from a
+    // view that is out of date (somebody else deleted text since it was drawn).
+    // Appending is the only reading of it that keeps the character where the person
+    // meant it: anchoring to "nothing before me" would drop it at the start of the
+    // document, a thousand characters away from the cursor.
+    const at = Math.max(0, Math.min(Number.isFinite(pos) ? Math.trunc(pos) : 0, this.length));
+    const after = at <= 0 ? null : this.idAt(at - 1);
     const op = { t: 'ins', id: this.nextId(), after, ch };
     this._applyInsert(op);
     return op;
